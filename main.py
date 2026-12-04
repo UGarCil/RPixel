@@ -41,6 +41,7 @@ class Mult(QMainWindow):
         self.mainUI.actionOpen.triggered.connect(self.open_existing_project)
         self.mainUI.button_SingleShot.clicked.connect(self.singleShot)
         self.mainUI.button_new_series.clicked.connect(self.new_series)
+        self.mainUI.prefix_budget.valueChanged.connect(self.update_series_status)
         # Scale bar behaviors
         self.mainUI.button_calibrate_scale.clicked.connect(self.start_calibration)
         self.mainUI.button_import_scalebars.clicked.connect(self.import_scalebars)
@@ -181,16 +182,38 @@ class Mult(QMainWindow):
         self.update_series_status()
 
     def update_series_status(self):
-        """Refresh the composed-name display (identity plus series suffix) and
-        the series/frame indicator."""
+        """Refresh the composed-name display (identity plus series suffix), the
+        series/frame indicator and the stack budget bar."""
         identity = self.series_identity
         if not identity:
             self.mainUI.prefix_lineEdit.setText("")
             self.mainUI.label_series_status.setText("No series yet")
+            self.update_budget_bar(0)
             return
         frame = self.next_frame_number(identity, self.series_number)
         self.mainUI.prefix_lineEdit.setText(f"{identity}_{self.series_number}")
         self.mainUI.label_series_status.setText(f"Series {self.series_number} · frame {frame}")
+        self.update_budget_bar(frame)
+
+    def update_budget_bar(self, frame):
+        """Ambient stack-budget indicator: fills as frames accumulate in the
+        current series, bluish-green -> orange (80%) -> vermillion (budget
+        reached, plus a warning icon). Colors from the Okabe-Ito colorblind-safe
+        palette; the numeric text and icon mean color is never the only channel.
+        Passive by design: it never blocks, the user stays the judge."""
+        budget = self.mainUI.prefix_budget.value()
+        bar = self.mainUI.budget_bar
+        bar.setMaximum(budget)
+        bar.setValue(min(frame, budget))
+        bar.setFormat(f"{frame}/{budget}")
+        if frame >= budget:
+            color = "#D55E00"    # vermillion: budget reached or exceeded
+        elif frame >= 0.8 * budget:
+            color = "#E69F00"    # orange: approaching the budget
+        else:
+            color = "#009E73"    # bluish green: comfortably within it
+        bar.setStyleSheet(f"QProgressBar::chunk {{ background-color: {color}; }}")
+        self.mainUI.label_budget_warning.setVisible(frame >= budget)
 
     def new_series(self):
         """Start the next series for the current configuration (the user moved
