@@ -213,7 +213,7 @@ class Mult(QMainWindow):
         else:
             color = "#009E73"    # bluish green: comfortably within it
         bar.setStyleSheet(f"QProgressBar::chunk {{ background-color: {color}; }}")
-        self.mainUI.label_budget_warning.setVisible(frame >= budget)
+        self.mainUI.widget_budget_warning.setVisible(frame >= budget)
 
     def new_series(self):
         """Start the next series for the current configuration (the user moved
