@@ -181,23 +181,26 @@ class Mult(QMainWindow):
         self.update_series_status()
 
     def update_series_status(self):
+        """Refresh the composed-name display (identity plus series suffix) and
+        the series/frame indicator."""
         identity = self.series_identity
         if not identity:
+            self.mainUI.prefix_lineEdit.setText("")
             self.mainUI.label_series_status.setText("No series yet")
             return
         frame = self.next_frame_number(identity, self.series_number)
+        self.mainUI.prefix_lineEdit.setText(f"{identity}_{self.series_number}")
         self.mainUI.label_series_status.setText(f"Series {self.series_number} · frame {frame}")
 
     def new_series(self):
         """Start the next series for the current configuration (the user moved
         the specimen). The number is derived; a nearly empty current series
         asks for confirmation first."""
-        identity = self.mainUI.prefix_lineEdit.text().strip()
+        identity = self.series_identity or ""
         if identity == "":
             QtWidgets.QMessageBox.warning(None, "Incomplete prefix",
                 "Fill all the prefix fields before starting a new series.")
             return
-        self.sync_series(identity)
         frames = self.next_frame_number(identity, self.series_number)
         if frames <= 1:
             answer = QtWidgets.QMessageBox.question(None, "Start new series",
@@ -547,16 +550,14 @@ class Mult(QMainWindow):
         if (voucher != "" and preparation_ok and structure != "" and orientation != ""
                 and microscope != "" and magnification is not None):
             prefix = f"{sex}{image_type}{structure}{orientation}_{preparation}_{voucher}_{magnification}_{microscope}"
-            self.mainUI.prefix_lineEdit.setText(prefix)
             self.resolve_prefix_calibration()
             self.sync_series(prefix)
         else:
-            self.mainUI.prefix_lineEdit.setText("")
             self.sync_series("")
 
     def singleShot(self):
         if os_settings["project_folder"]!= "":
-            identity = self.mainUI.prefix_lineEdit.text().strip()
+            identity = self.series_identity or ""
             if identity != "":
                 if self.resolve_prefix_calibration() is None:
                     QtWidgets.QMessageBox.critical(None,"Calibration required",
