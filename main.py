@@ -25,6 +25,8 @@ def display_magnification(canonical):
 class Mult(QMainWindow):
     def __init__(self):
         super().__init__()
+        self.series_identity = None  # composed name the current series belongs to
+        self.series_number = 0       # current series for that name (derived, never typed)
         self.videoManager = VideoMan()  #!!!
         self.mainUI = Ui_MainWindow()
         self.mainUI.setupUi(self)
@@ -38,6 +40,7 @@ class Mult(QMainWindow):
         self.mainUI.actionNew.triggered.connect(self.new_file_dialog)
         self.mainUI.actionOpen.triggered.connect(self.open_existing_project)
         self.mainUI.button_SingleShot.clicked.connect(self.singleShot)
+        self.mainUI.button_new_series.clicked.connect(self.new_series)
         # Scale bar behaviors
         self.mainUI.button_calibrate_scale.clicked.connect(self.start_calibration)
         self.mainUI.button_import_scalebars.clicked.connect(self.import_scalebars)
@@ -119,37 +122,95 @@ class Mult(QMainWindow):
         except Exception as e:
             print(f"Could not apply camera controls: {e}")
 
-    def capture_photo(self, path, base):
+    def capture_photo(self, path, base, series, frame):
         """Capture one photo in the selected format and post-process it (flip).
 
         The scale bar is never drawn by this program: the calibration is written
         into a metadata sidecar so the multistack step can insert the bar later."""
         ext = self.mainUI.format_combo.currentText()
-        filename = self.videoManager.capture_full_res_photo(path, ext, self.next_repeat_name(path, base))
+        filename = self.videoManager.capture_full_res_photo(path, ext, base)
         if camera_settings["flip_h"] or camera_settings["flip_v"]:
             self.videoManager.apply_flip(filename, camera_settings["flip_h"], camera_settings["flip_v"])
         calibration = self.resolve_prefix_calibration() or scale_settings["calibration"]
         if calibration is not None:
-            self.write_scalebar_metadata(filename, calibration)
+            self.write_scalebar_metadata(filename, calibration, series, frame)
         return filename
 
-    def next_repeat_name(self, folder, base):
-        """Return the name for the next shot of this view: the first image of a
-        view is saved bare; re-shots of the same view (same base name) get a
-        _2, _3, ... suffix, per the image naming protocol (the repeat is only
-        for rotation series of one structure/orientation/magnification)."""
-        stems = {os.path.splitext(file)[0] for file in os.listdir(folder)}
-        if base not in stems:
-            return base
-        repeat = 2
-        while f"{base}_{repeat}" in stems:
-            repeat += 1
-        return f"{base}_{repeat}"
+    def series_dir(self, identity, series):
+        """Folder of one photo series: <voucher>/<identity>_<series>/ inside the
+        project. Subfolders of the voucher folder are ignored by CyberInv, which
+        is exactly where raw focus-stack frames belong (DD-20)."""
+        return jn(os_settings["project_folder"], "images", self.current_voucher(), f"{identity}_{series}")
 
-    def write_scalebar_metadata(self, filename, calibration):
+    def next_free_series(self, identity):
+        """Next free series number for this name: max existing + 1, or 0.
+        Derived from the voucher folder, never typed by the user."""
+        if os_settings["project_folder"] == "":
+            return 0
+        voucher_dir = jn(os_settings["project_folder"], "images", self.current_voucher())
+        existing = []
+        if os.path.isdir(voucher_dir):
+            prefix = identity + "_"
+            for name in os.listdir(voucher_dir):
+                suffix = name[len(prefix):]
+                if os.path.isdir(jn(voucher_dir, name)) and name.startswith(prefix) and suffix.isdigit():
+                    existing.append(int(suffix))
+        return max(existing) + 1 if existing else 0
+
+    def next_frame_number(self, identity, series):
+        """Next frame number inside a series folder: max existing + 1, or 0."""
+        if os_settings["project_folder"] == "":
+            return 0
+        folder = self.series_dir(identity, series)
+        existing = []
+        if os.path.isdir(folder):
+            prefix = f"{identity}_{series}_"
+            for file in os.listdir(folder):
+                stem = os.path.splitext(file)[0]
+                if stem.startswith(prefix) and stem[len(prefix):].isdigit():
+                    existing.append(int(stem[len(prefix):]))
+        return max(existing) + 1 if existing else 0
+
+    def sync_series(self, identity):
+        """Point the series target at this name. When the name changes (any
+        field), the next free series for it is derived from the folder."""
+        if identity == self.series_identity:
+            return
+        self.series_identity = identity
+        self.series_number = self.next_free_series(identity) if identity != "" else 0
+        self.update_series_status()
+
+    def update_series_status(self):
+        identity = self.series_identity
+        if not identity:
+            self.mainUI.label_series_status.setText("No series yet")
+            return
+        frame = self.next_frame_number(identity, self.series_number)
+        self.mainUI.label_series_status.setText(f"Series {self.series_number} · frame {frame}")
+
+    def new_series(self):
+        """Start the next series for the current configuration (the user moved
+        the specimen). The number is derived; a nearly empty current series
+        asks for confirmation first."""
+        identity = self.mainUI.prefix_lineEdit.text().strip()
+        if identity == "":
+            QtWidgets.QMessageBox.warning(None, "Incomplete prefix",
+                "Fill all the prefix fields before starting a new series.")
+            return
+        self.sync_series(identity)
+        frames = self.next_frame_number(identity, self.series_number)
+        if frames <= 1:
+            answer = QtWidgets.QMessageBox.question(None, "Start new series",
+                f"Series {self.series_number} of this configuration has {frames} frame(s).\nStart a new series anyway?")
+            if answer != QtWidgets.QMessageBox.Yes:
+                return
+        self.series_number += 1
+        self.update_series_status()
+
+    def write_scalebar_metadata(self, filename, calibration, series, frame):
         """Write a <photo>.json sidecar with everything the multistack step needs
         to insert the scale bar later: the calibration and the full-resolution
-        pixel ratio."""
+        pixel ratio, plus the series/frame the photo belongs to."""
         img = cv2.imread(filename)
         if img is None:
             print(f"Could not read {filename} to write scale bar metadata")
@@ -161,6 +222,8 @@ class Mult(QMainWindow):
             "voucher": self.current_voucher(),
             "microscope": self.mainUI.prefix_microscope.currentText().strip(),
             "magnification": normalize_magnification(self.mainUI.prefix_magnification.currentText()),
+            "series": series,
+            "frame": frame,
             "calibration": calibration,
             "image_width": w,
             "image_height": h,
@@ -486,13 +549,15 @@ class Mult(QMainWindow):
             prefix = f"{sex}{image_type}{structure}{orientation}_{preparation}_{voucher}_{magnification}_{microscope}"
             self.mainUI.prefix_lineEdit.setText(prefix)
             self.resolve_prefix_calibration()
+            self.sync_series(prefix)
         else:
             self.mainUI.prefix_lineEdit.setText("")
+            self.sync_series("")
 
     def singleShot(self):
         if os_settings["project_folder"]!= "":
-            current_prefix = self.mainUI.prefix_lineEdit.text().strip()
-            if current_prefix != "":
+            identity = self.mainUI.prefix_lineEdit.text().strip()
+            if identity != "":
                 if self.resolve_prefix_calibration() is None:
                     QtWidgets.QMessageBox.critical(None,"Calibration required",
                         "The microscope and magnification in the prefix have no calibration in this project.\nExpand the 'Scale bar / Calibration' panel, register the microscope and calibrate this magnification before capturing.")
@@ -500,15 +565,21 @@ class Mult(QMainWindow):
                 self.mainUI.buttonStatus.setIcon(self.mainUI.icon4)
                 QApplication.processEvents()  # Method 1: Force update
                 # Images of one voucher live in one folder named exactly by the
-                # voucher number, per the CyberInv image protocol
+                # voucher number; each photo series is a subfolder of it
                 voucher = self.current_voucher()
-                prefix_path = jn(os_settings["project_folder"],"images",voucher)
-                if not os.path.exists(prefix_path):
-                    os.mkdir(prefix_path)
+                voucher_dir = jn(os_settings["project_folder"],"images",voucher)
+                if not os.path.exists(voucher_dir):
+                    os.mkdir(voucher_dir)
                     # Snapshot the calibration registry so the series stays
                     # interpretable even if the project is recalibrated later
-                    shutil.copy(self.calibration_file(), jn(prefix_path, CALIBRATION_FILENAME))
-                self.capture_photo(prefix_path, current_prefix)
+                    shutil.copy(self.calibration_file(), jn(voucher_dir, CALIBRATION_FILENAME))
+                self.sync_series(identity)
+                series_dir = self.series_dir(identity, self.series_number)
+                os.makedirs(series_dir, exist_ok=True)
+                frame = self.next_frame_number(identity, self.series_number)
+                self.capture_photo(series_dir, f"{identity}_{self.series_number}_{frame}",
+                                   self.series_number, frame)
+                self.update_series_status()
                 self.mainUI.buttonStatus.setIcon(self.mainUI.icon3)
                 QApplication.processEvents()  # Method 1: Force update
             else:
