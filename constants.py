@@ -8,7 +8,6 @@ from collections import namedtuple
 import random
 import json
 import re
-import shutil
 
 import sys
 import cv2
