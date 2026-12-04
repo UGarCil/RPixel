@@ -13,6 +13,12 @@ def normalize_magnification(text):
         return None
     whole, _, frac = match.groups()
     return f"{whole}d{frac}X" if frac else f"{whole}X"
+
+def display_magnification(canonical):
+    """Inverse of normalize_magnification, for showing values to the user the
+    way they typed them: 0d63X -> 0.63, 20X -> 20. The canonical form (with d
+    and X) is only used inside image names and as the registry key."""
+    return canonical[:-1].replace("d", ".")
 # DD. MULTISTACKER
 # multistacker = Mult()
 # interp. program's main object
@@ -222,7 +228,7 @@ class Mult(QMainWindow):
             QtWidgets.QMessageBox.warning(None, "Invalid magnification",
                 "Enter a magnification (e.g. 20, or 6.2 for 6.2X) in the calibration panel before calibrating.")
             return
-        self.mainUI.calib_magnification.setCurrentText(magnification)
+        self.mainUI.calib_magnification.setCurrentText(display_magnification(magnification))
         QtWidgets.QMessageBox.information(None, "Scale calibration",
             f"Calibrating {microscope} at {magnification}.\nPlace your metric reference in view, then click and drag a line along a known distance on the preview.\nRelease the mouse button when done.")
         self.mainUI.label.calibration_mode = True
@@ -429,7 +435,7 @@ class Mult(QMainWindow):
         previous = self.mainUI.calib_magnification.currentText()
         self.mainUI.calib_magnification.blockSignals(True)
         self.mainUI.calib_magnification.clear()
-        self.mainUI.calib_magnification.addItems(registry.get(microscope, []))
+        self.mainUI.calib_magnification.addItems([display_magnification(m) for m in registry.get(microscope, [])])
         if previous:
             self.mainUI.calib_magnification.setCurrentText(previous)
         self.mainUI.calib_magnification.blockSignals(False)
@@ -439,7 +445,9 @@ class Mult(QMainWindow):
         previous = self.mainUI.prefix_magnification.currentText()
         self.mainUI.prefix_magnification.blockSignals(True)
         self.mainUI.prefix_magnification.clear()
-        self.mainUI.prefix_magnification.addItems(registry.get(microscope, []))
+        # shown to the user in the dot form they typed (0.63); the canonical
+        # form (0d63X) is only used in image names and as the registry key
+        self.mainUI.prefix_magnification.addItems([display_magnification(m) for m in registry.get(microscope, [])])
         if previous:
             self.mainUI.prefix_magnification.setCurrentText(previous)
         self.mainUI.prefix_magnification.blockSignals(False)
@@ -456,8 +464,8 @@ class Mult(QMainWindow):
     def compose_prefix(self):
         """Assemble the image base name from the structured fields and highlight
         invalid ones. Expected shape (CyberInv lab image name):
-        <sex><type><structure><orientation><preparation>_<voucher>_<magnification>_<instrument>,
-        e.g. fphabd00_V0001_20X_Z10"""
+        <sex><type><structure><orientation>_<preparation>_<voucher>_<magnification>_<instrument>,
+        e.g. fphabd_00_V0001_20X_Z10"""
         voucher = self.current_voucher()
         self.mainUI.prefix_voucher_prefix.setStyleSheet(
             "" if voucher != "" or self.mainUI.prefix_voucher_prefix.text() == "" else "border: 1px solid red;")
@@ -475,7 +483,7 @@ class Mult(QMainWindow):
             "" if magnification is not None or self.mainUI.prefix_magnification.currentText() == "" else "border: 1px solid red;")
         if (voucher != "" and preparation_ok and structure != "" and orientation != ""
                 and microscope != "" and magnification is not None):
-            prefix = f"{sex}{image_type}{structure}{orientation}{preparation}_{voucher}_{magnification}_{microscope}"
+            prefix = f"{sex}{image_type}{structure}{orientation}_{preparation}_{voucher}_{magnification}_{microscope}"
             self.mainUI.prefix_lineEdit.setText(prefix)
             self.resolve_prefix_calibration()
         else:
@@ -526,7 +534,10 @@ class Mult(QMainWindow):
         self.update_image_display()
 
     def update_image_display(self):
-        """Overlay the mask on top of the image using the mask's values wherever they are non-zero."""
+        """Draw the calibration reference line (in preview coordinates) on the
+        frame, then scale the frame to fit the label keeping the 980x740
+        aspect ratio, recording where the image actually landed so mouse
+        positions can be mapped back to preview pixels."""
         # Create a copy of the original image
         qimage = self.convert_cv_qt()
         # Draw the calibration reference line while the user is dragging it
@@ -536,8 +547,17 @@ class Mult(QMainWindow):
             painter.setPen(QtGui.QPen(QtGui.QColor(255, 0, 0), 2))
             painter.drawLine(label.line_start, label.line_end)
             painter.end()
-        # Set the QPixmap on the QLabel
-        self.mainUI.label.setPixmap(QPixmap.fromImage(qimage))
+        # Fit the frame into the label, preserving the preview aspect ratio
+        # (the captured source stays 980x740; only the display is scaled)
+        rect = label.contentsRect()
+        if rect.width() > 0 and rect.height() > 0:
+            scaled = qimage.scaled(rect.width(), rect.height(),
+                                   QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation)
+            label.display_rect = QtCore.QRect(
+                rect.x() + (rect.width() - scaled.width()) // 2,
+                rect.y() + (rect.height() - scaled.height()) // 2,
+                scaled.width(), scaled.height())
+            label.setPixmap(QPixmap.fromImage(scaled))
                 
     def convert_cv_qt(self):
         """Convert from an OpenCV image to QImage, applying the user's flip settings."""
