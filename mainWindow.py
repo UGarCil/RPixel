@@ -147,7 +147,7 @@ class Ui_MainWindow(object):
         self.horizontalLayout_5.addWidget(self.label_5)
         self.format_combo = QtWidgets.QComboBox(self.widget_7)
         self.format_combo.setObjectName("format_combo")
-        self.format_combo.addItems(["png", "jpg", "tiff"])
+        self.format_combo.addItems(["png", "jpg", "jpeg", "tiff"])
         self.horizontalLayout_5.addWidget(self.format_combo)
         self.verticalLayout_3.addWidget(self.widget_7, 0, QtCore.Qt.AlignHCenter)
         #### Collapsible scale bar / calibration panel
