@@ -10,6 +10,42 @@
 from PyQt5 import QtCore, QtGui, QtWidgets
 from constants import *
 
+# DD. HELP_TEXTS
+# help_texts = {field_key: str}
+# interp. short explanations shown in the floating tooltip of each field's "?"
+HELP_TEXTS = {
+    "prefix": "The composed image name: sex, image type, structure, orientation, preparation, voucher, magnification, microscope and series.",
+    "voucher": "The specimen's voucher vial (prefix + number, e.g. V0001). All photos of one voucher are saved in a folder named after it.",
+    "sex": "Sex of the specimen: f female, m male, j juvenile (or undetermined).",
+    "image_type": "Kind of image: p photograph, s SEM, t TEM.",
+    "structure": "3-character body part code (e.g. hab habitus, pro prosoma, epi epigynum). Type a new code to add it; it is remembered in nomenclature.txt.",
+    "orientation": "d dorsal, v ventral, l lateral, a anterior, t posterior, p prolateral, r retrolateral. Type a new letter to add it.",
+    "preparation": "2-digit code of the preparation applied before imaging (00 = none). Type a new code to add it; what each code means is kept by the curator outside the program.",
+    "microscope": "Microscope code (letters and digits, e.g. Z10). Only calibrated microscopes can be captured; calibrate in the Scale bar / Calibration panel.",
+    "magnification": "Type a plain number, decimals with a dot (e.g. 6.2). It is written in image names in canonical form (6d2X).",
+    "series": "Photo series of this exact configuration. Frames pile up in the current series; press New series after moving the specimen. Numbers are assigned automatically, never typed.",
+    "budget": "Expected number of frames in one stack. The bar fills as you shoot and warns when the budget is exceeded.",
+    "format": "Image file format of the captures.",
+    "calib_microscope": "Microscope to calibrate. Type a new code to register it (letters and digits, e.g. Z10).",
+    "calib_magnification": "Magnification to calibrate, as a plain number (e.g. 6.2). Then press Calibrate scale and drag a line over a known distance on the preview.",
+}
+
+def field_label(text, key, parent):
+    """A form label with a small superscript '?' that shows a floating
+    explanation of the field when hovered."""
+    container = QtWidgets.QWidget(parent)
+    hbox = QtWidgets.QHBoxLayout(container)
+    hbox.setContentsMargins(0, 0, 0, 0)
+    hbox.setSpacing(3)
+    hbox.addWidget(QtWidgets.QLabel(text, container))
+    mark = QtWidgets.QLabel("?", container)
+    mark.setStyleSheet("color:#4FC3F7;font-weight:bold;font-size:10px;")
+    mark.setToolTip(HELP_TEXTS[key])
+    mark.setCursor(QtCore.Qt.WhatsThisCursor)
+    hbox.addWidget(mark, 0, QtCore.Qt.AlignTop)
+    hbox.addStretch()
+    return container
+
 class Ui_MainWindow(object):
     def setupUi(self, MainWindow):
         MainWindow.setObjectName("MainWindow")
@@ -75,6 +111,11 @@ class Ui_MainWindow(object):
         self.label_4 = QtWidgets.QLabel(self.widget_4)
         self.label_4.setObjectName("label_4")
         self.horizontalLayout_3.addWidget(self.label_4)
+        self.label_4_help = QtWidgets.QLabel("?", self.widget_4)
+        self.label_4_help.setStyleSheet("color:#4FC3F7;font-weight:bold;font-size:10px;")
+        self.label_4_help.setToolTip(HELP_TEXTS["prefix"])
+        self.label_4_help.setCursor(QtCore.Qt.WhatsThisCursor)
+        self.horizontalLayout_3.addWidget(self.label_4_help, 0, QtCore.Qt.AlignTop)
         self.prefix_lineEdit = QtWidgets.QLineEdit(self.widget_4)
         self.prefix_lineEdit.setMaximumSize(QtCore.QSize(300, 16777215))
         self.prefix_lineEdit.setObjectName("prefix_lineEdit")
@@ -104,35 +145,35 @@ class Ui_MainWindow(object):
         self.horizontalLayout_voucher.setObjectName("horizontalLayout_voucher")
         self.horizontalLayout_voucher.addWidget(self.prefix_voucher_prefix)
         self.horizontalLayout_voucher.addWidget(self.prefix_voucher_number)
-        self.formLayout_prefix.addRow("Voucher", self.widget_voucher)
+        self.formLayout_prefix.addRow(field_label("Voucher", "voucher", self.widget_10), self.widget_voucher)
         self.prefix_sex = QtWidgets.QComboBox(self.widget_10)
         self.prefix_sex.addItems(["f", "m", "j"])
         self.prefix_sex.setObjectName("prefix_sex")
-        self.formLayout_prefix.addRow("Sex", self.prefix_sex)
+        self.formLayout_prefix.addRow(field_label("Sex", "sex", self.widget_10), self.prefix_sex)
         self.prefix_type = QtWidgets.QComboBox(self.widget_10)
         self.prefix_type.addItems(["p", "s", "t"])
         self.prefix_type.setObjectName("prefix_type")
-        self.formLayout_prefix.addRow("Image type", self.prefix_type)
+        self.formLayout_prefix.addRow(field_label("Image type", "image_type", self.widget_10), self.prefix_type)
         self.prefix_structure = QtWidgets.QComboBox(self.widget_10)
         self.prefix_structure.setEditable(True)
         self.prefix_structure.setObjectName("prefix_structure")
-        self.formLayout_prefix.addRow("Structure", self.prefix_structure)
+        self.formLayout_prefix.addRow(field_label("Structure", "structure", self.widget_10), self.prefix_structure)
         self.prefix_view = QtWidgets.QComboBox(self.widget_10)
         self.prefix_view.setEditable(True)
         self.prefix_view.setObjectName("prefix_view")
-        self.formLayout_prefix.addRow("Orientation", self.prefix_view)
+        self.formLayout_prefix.addRow(field_label("Orientation", "orientation", self.widget_10), self.prefix_view)
         self.prefix_preparation = QtWidgets.QComboBox(self.widget_10)
         self.prefix_preparation.setEditable(True)
         self.prefix_preparation.setObjectName("prefix_preparation")
-        self.formLayout_prefix.addRow("Preparation", self.prefix_preparation)
+        self.formLayout_prefix.addRow(field_label("Preparation", "preparation", self.widget_10), self.prefix_preparation)
         self.prefix_microscope = QtWidgets.QComboBox(self.widget_10)
         self.prefix_microscope.setEditable(True)
         self.prefix_microscope.setObjectName("prefix_microscope")
-        self.formLayout_prefix.addRow("Microscope", self.prefix_microscope)
+        self.formLayout_prefix.addRow(field_label("Microscope", "microscope", self.widget_10), self.prefix_microscope)
         self.prefix_magnification = QtWidgets.QComboBox(self.widget_10)
         self.prefix_magnification.setEditable(True)
         self.prefix_magnification.setObjectName("prefix_magnification")
-        self.formLayout_prefix.addRow("Magnification", self.prefix_magnification)
+        self.formLayout_prefix.addRow(field_label("Magnification", "magnification", self.widget_10), self.prefix_magnification)
         self.button_new_series = QtWidgets.QPushButton(self.widget_10)
         self.button_new_series.setObjectName("button_new_series")
         self.label_series_status = QtWidgets.QLabel(self.widget_10)
@@ -143,7 +184,7 @@ class Ui_MainWindow(object):
         self.horizontalLayout_series.setObjectName("horizontalLayout_series")
         self.horizontalLayout_series.addWidget(self.button_new_series)
         self.horizontalLayout_series.addWidget(self.label_series_status)
-        self.formLayout_prefix.addRow("Series", self.widget_series)
+        self.formLayout_prefix.addRow(field_label("Series", "series", self.widget_10), self.widget_series)
         #### Stack budget: ambient indicator of frames taken in the current series
         self.prefix_budget = QtWidgets.QSpinBox(self.widget_10)
         self.prefix_budget.setRange(1, 999)
@@ -160,7 +201,7 @@ class Ui_MainWindow(object):
         self.horizontalLayout_budget.setObjectName("horizontalLayout_budget")
         self.horizontalLayout_budget.addWidget(self.prefix_budget)
         self.horizontalLayout_budget.addWidget(self.budget_bar)
-        self.formLayout_prefix.addRow("Budget", self.widget_budget)
+        self.formLayout_prefix.addRow(field_label("Budget", "budget", self.widget_10), self.widget_budget)
         #### Warning shown when the budget is exceeded
         self.widget_budget_warning = QtWidgets.QWidget(self.widget_10)
         self.widget_budget_warning.setObjectName("widget_budget_warning")
@@ -192,6 +233,11 @@ class Ui_MainWindow(object):
         self.label_5 = QtWidgets.QLabel(self.widget_7)
         self.label_5.setObjectName("label_5")
         self.horizontalLayout_5.addWidget(self.label_5)
+        self.label_5_help = QtWidgets.QLabel("?", self.widget_7)
+        self.label_5_help.setStyleSheet("color:#4FC3F7;font-weight:bold;font-size:10px;")
+        self.label_5_help.setToolTip(HELP_TEXTS["format"])
+        self.label_5_help.setCursor(QtCore.Qt.WhatsThisCursor)
+        self.horizontalLayout_5.addWidget(self.label_5_help, 0, QtCore.Qt.AlignTop)
         self.format_combo = QtWidgets.QComboBox(self.widget_7)
         self.format_combo.setObjectName("format_combo")
         self.format_combo.addItems(["png", "jpg", "jpeg", "tiff"])
@@ -224,11 +270,11 @@ class Ui_MainWindow(object):
         self.calib_microscope = QtWidgets.QComboBox(self.scalebar_panel)
         self.calib_microscope.setEditable(True)
         self.calib_microscope.setObjectName("calib_microscope")
-        self.formLayout_calibration.addRow("Microscope", self.calib_microscope)
+        self.formLayout_calibration.addRow(field_label("Microscope", "calib_microscope", self.scalebar_panel), self.calib_microscope)
         self.calib_magnification = QtWidgets.QComboBox(self.scalebar_panel)
         self.calib_magnification.setEditable(True)
         self.calib_magnification.setObjectName("calib_magnification")
-        self.formLayout_calibration.addRow("Magnification", self.calib_magnification)
+        self.formLayout_calibration.addRow(field_label("Magnification", "calib_magnification", self.scalebar_panel), self.calib_magnification)
         self.verticalLayout_4.addLayout(self.formLayout_calibration)
         self.widget_8 = QtWidgets.QWidget(self.scalebar_panel)
         self.widget_8.setObjectName("widget_8")
@@ -288,6 +334,8 @@ class Ui_MainWindow(object):
         self.actionNew.setObjectName("actionNew")
         self.actionOpen = QtWidgets.QAction(MainWindow)
         self.actionOpen.setObjectName("actionOpen")
+        self.menuOpen_recent = QtWidgets.QMenu(self.menuFile)
+        self.menuOpen_recent.setObjectName("menuOpen_recent")
         self.actionImport_scalebars = QtWidgets.QAction(MainWindow)
         self.actionImport_scalebars.setObjectName("actionImport_scalebars")
         self.actionSet_prefix = QtWidgets.QAction(MainWindow)
@@ -298,6 +346,7 @@ class Ui_MainWindow(object):
         self.actionCamera_settings.setObjectName("actionCamera_settings")
         self.menuFile.addAction(self.actionNew)
         self.menuFile.addAction(self.actionOpen)
+        self.menuFile.addAction(self.menuOpen_recent.menuAction())
         self.menuFile.addAction(self.actionImport_scalebars)
         self.menuEdit.addAction(self.actionSet_prefix)
         self.menuCamera.addAction(self.actionCamera_settings)
@@ -328,6 +377,7 @@ class Ui_MainWindow(object):
         self.menuAbout.setTitle(_translate("MainWindow", "About"))
         self.actionNew.setText(_translate("MainWindow", "New.."))
         self.actionOpen.setText(_translate("MainWindow", "Open..."))
+        self.menuOpen_recent.setTitle(_translate("MainWindow", "Open recent..."))
         self.actionImport_scalebars.setText(_translate("MainWindow", "Import scalebars..."))
         self.actionSet_prefix.setText(_translate("MainWindow", "Set_prefix"))
         self.actionGitHub.setText(_translate("MainWindow", "GitHub"))
