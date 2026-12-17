@@ -1,0 +1,4 @@
+pytest
+PyQt5
+numpy
+opencv-python-headless

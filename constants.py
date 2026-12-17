@@ -23,7 +23,6 @@ from datetime import datetime
 
 
 # Determine the width and height ratio of the camera
-from picamera2 import Picamera2
 import time
 ########################### ARGPARSE arguments ###################################
 # parser = argparse.ArgumentParser(description='Multistack with the picamera and raspberry pi')
@@ -41,12 +40,6 @@ import time
 
 
 
-cap = Picamera2() 
-cap.preview_configuration.main.size = (980, 740)
-cap.preview_configuration.main.format = "RGB888"
-cap.preview_configuration.align() 
-cap.configure("preview")
-cap.start() 
 
 
 # DD LATERAL_PADDING_MENU
@@ -138,3 +131,4 @@ preparations=00
 # scale bar measurements up to the full sensor resolution at capture time
 PREVIEW_WIDTH = 980
 PREVIEW_HEIGHT = 740
+CAMERA_PIXEL_FORMAT = "RGB888"

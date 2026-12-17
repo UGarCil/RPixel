@@ -1,11 +1,14 @@
 from constants import *
 
 class VideoMan():
-    def __init__(self):
-        pass 
+    def __init__(self, camera):
+        self.camera = camera
+
+    def set_controls(self, controls):
+        self.camera.set_controls(controls)
 
     def get_image_from_webcam(self):
-        frame = cap.capture_array()
+        frame = self.camera.capture_array()
         surface = cv2.cvtColor(frame,0)
         # surface = cv2.rotate(surface, cv2.ROTATE_90_COUNTERCLOCKWISE)
         # surface = cv2.flip(surface,0)
@@ -19,8 +22,13 @@ class VideoMan():
         filename = jn(path,f'{base}.{ext}')
 
         # Capture full resolution image using still configuration
-        still_config = cap.create_still_configuration(main={"size": cap.sensor_resolution, "format": "RGB888"})
-        cap.switch_mode_and_capture_file(still_config, filename)
+        still_config = self.camera.create_still_configuration(
+            main={
+                "size": self.camera.sensor_resolution,
+                "format": CAMERA_PIXEL_FORMAT,
+            }
+        )
+        self.camera.switch_mode_and_capture_file(still_config, filename)
         # cam.capture_file(filename)
         print(f"Captured full-resolution photo: {filename}")
 

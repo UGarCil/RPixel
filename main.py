@@ -1,4 +1,5 @@
 from constants import *
+from camera import create_camera
 from mainWindow import Ui_MainWindow
 from videoUtils import VideoMan
 import subprocess
@@ -23,11 +24,11 @@ def display_magnification(canonical):
 # multistacker = Mult()
 # interp. program's main object
 class Mult(QMainWindow):
-    def __init__(self):
+    def __init__(self, video_manager):
         super().__init__()
         self.series_identity = None  # composed name the current series belongs to
         self.series_number = 0       # current series for that name (derived, never typed)
-        self.videoManager = VideoMan()  #!!!
+        self.videoManager = video_manager
         self.mainUI = Ui_MainWindow()
         self.mainUI.setupUi(self)
         # Timer for updating webcam feed
@@ -119,7 +120,7 @@ class Mult(QMainWindow):
             controls["AwbEnable"] = True
             controls["AwbMode"] = AWB_MODES[camera_settings["awb"]]
         try:
-            cap.set_controls(controls)
+            self.videoManager.set_controls(controls)
         except Exception as e:
             print(f"Could not apply camera controls: {e}")
 
@@ -868,13 +869,15 @@ class CameraSettingsDialog(QtWidgets.QDialog):
         self.flip_h.setChecked(self.DEFAULTS["flip_h"])
         self.flip_v.setChecked(self.DEFAULTS["flip_v"])
 
-if __name__ == "__main__":
-    # Enable High DPI scaling
-    QApplication.setAttribute(Qt.AA_EnableHighDpiScaling)
-    # Use the high-resolution icons and fonts
-    QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps)
 
+def main():
+    QApplication.setAttribute(Qt.AA_EnableHighDpiScaling)
+    QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps)
     app = QApplication(sys.argv)
-    window = Mult()
-    window.showMaximized()  # start occupying the whole screen
-    sys.exit(app.exec_())
+    window = Mult(VideoMan(create_camera()))
+    window.showMaximized()
+    return app.exec_()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
