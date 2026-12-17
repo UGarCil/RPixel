@@ -99,6 +99,60 @@ class Mult(QMainWindow):
         self.mainUI.prefix_magnification.currentTextChanged.connect(self.compose_prefix)
         # Camera settings
         self.mainUI.actionCamera_settings.triggered.connect(self.open_camera_settings)
+        # Recent projects (File > Open recent), persisted per user
+        self.app_settings = QtCore.QSettings("UGarCil", "RPixel")
+        self.rebuild_recent_menu()
+
+    def get_recent_projects(self):
+        recent = self.app_settings.value("recentProjects", [])
+        if recent is None:
+            return []
+        if isinstance(recent, str):  # QSettings returns a bare string for one item
+            recent = [recent]
+        return list(recent)
+
+    def add_recent_project(self, directory):
+        recent = [d for d in self.get_recent_projects() if d != directory]
+        recent.insert(0, directory)
+        self.app_settings.setValue("recentProjects", recent[:10])
+        self.rebuild_recent_menu()
+
+    def rebuild_recent_menu(self):
+        menu = self.mainUI.menuOpen_recent
+        menu.clear()
+        recent = self.get_recent_projects()
+        if not recent:
+            empty = menu.addAction("(empty)")
+            empty.setEnabled(False)
+            return
+        for directory in recent:
+            action = menu.addAction(directory)
+            action.triggered.connect(lambda checked=False, d=directory: self.open_project(d))
+        menu.addSeparator()
+        clear = menu.addAction("Clear list")
+        clear.triggered.connect(self.clear_recent_projects)
+
+    def clear_recent_projects(self):
+        self.app_settings.setValue("recentProjects", [])
+        self.rebuild_recent_menu()
+
+    def open_project(self, directory):
+        """Load an existing project folder. Invalid folders (no images folder,
+        e.g. deleted since they were used) are pruned from the recent list."""
+        if os.path.exists(jn(directory, "images")):
+            os_settings["project_folder"] = directory
+            if not os.path.exists(jn(directory, CALIBRATION_FILENAME)):
+                with open(jn(directory, CALIBRATION_FILENAME), "w") as f:
+                    json.dump({"microscopes": {}}, f, indent=2)
+            self.refresh_project_state()
+            self.add_recent_project(directory)
+            QtWidgets.QMessageBox.information(None, "Success!!", f"Project has been successfully loaded at location:\n {directory}")
+            return True
+        QtWidgets.QMessageBox.critical(None, "Folder Images Missing...", "The directory selected appears to be missing a folder 'images'.\nYou can create a new project or make sure your directory has a folder with that name")
+        recent = [d for d in self.get_recent_projects() if d != directory]
+        self.app_settings.setValue("recentProjects", recent)
+        self.rebuild_recent_menu()
+        return False
 
     def open_camera_settings(self):
         dialog = CameraSettingsDialog(self.apply_camera_controls, self)
@@ -589,14 +643,13 @@ class Mult(QMainWindow):
                 self.mainUI.buttonStatus.setIcon(self.mainUI.icon4)
                 QApplication.processEvents()  # Method 1: Force update
                 # Images of one voucher live in one folder named exactly by the
-                # voucher number; each photo series is a subfolder of it
+                # voucher number; each photo series is a subfolder of it. No
+                # calibration copy is kept here: every photo's sidecar embeds
+                # the exact calibration used, which cannot go stale.
                 voucher = self.current_voucher()
                 voucher_dir = jn(os_settings["project_folder"],"images",voucher)
                 if not os.path.exists(voucher_dir):
                     os.mkdir(voucher_dir)
-                    # Snapshot the calibration registry so the series stays
-                    # interpretable even if the project is recalibrated later
-                    shutil.copy(self.calibration_file(), jn(voucher_dir, CALIBRATION_FILENAME))
                 self.sync_series(identity)
                 series_dir = self.series_dir(identity, self.series_number)
                 os.makedirs(series_dir, exist_ok=True)
@@ -679,24 +732,13 @@ class Mult(QMainWindow):
         options = QtWidgets.QFileDialog.Options()
         directory = QtWidgets.QFileDialog.getExistingDirectory(None, "Select Folder", "", options=options)
         if directory:
-            # os_settings["config"] = jn(directory, "config.json")
-            if os.path.exists(jn(directory,"images")):
-                os_settings["project_folder"] = directory
-                if not os.path.exists(jn(directory, CALIBRATION_FILENAME)):
-                    with open(jn(directory, CALIBRATION_FILENAME), "w") as f:
-                        json.dump({"microscopes": {}}, f, indent=2)
-                self.refresh_project_state()
-                QtWidgets.QMessageBox.information(None, "Success!!", f"Project has been successfully loaded at location:\n {directory}")
-            else:
-                QtWidgets.QMessageBox.critical(None,"Folder Images Missing...","The directory selected appears to be missing a folder 'images'.\nYou can create a new project or make sure your directory has a folder with that name")
-                    # You can add additional code here to handle the new file creation  
+            self.open_project(directory)
 
 
     def new_file_dialog(self):
         options = QtWidgets.QFileDialog.Options()
         directory = QtWidgets.QFileDialog.getExistingDirectory(None, "Select Folder", "", options=options)
         if directory:
-            # os_settings["config"] = jn(directory, "config.json")
             if os.path.exists(jn(directory,"images")):
                 QtWidgets.QMessageBox.information(None, "There seems to be a folder labelled 'images' in the directory selected.\nPlease erase the folder or use Open instead")
             else:
@@ -705,8 +747,8 @@ class Mult(QMainWindow):
                     json.dump({"microscopes": {}}, f, indent=2)
                 os_settings["project_folder"] = directory
                 self.refresh_project_state()
+                self.add_recent_project(directory)
                 QtWidgets.QMessageBox.information(None, "Success!!", f"A new project project has been created in the directory:\n {directory}")
-                    # You can add additional code here to handle the new file creation  
 
 # DD. CAMERA_SETTINGS_DIALOG
 # dialog = CameraSettingsDialog(QDialog)
